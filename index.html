@@ -8,7 +8,7 @@
             try { document.documentElement.dataset.theme = localStorage.getItem('hockeyRanker.theme') === 'light' ? 'light' : 'dark'; }
             catch { document.documentElement.dataset.theme = 'dark'; }
         </script>
-        <link rel="stylesheet" href="style.css?v=20261104a">
+        <link rel="stylesheet" href="style.css?v=20261121a">
     </head>
     <body>
         <header class="app-header">
@@ -96,7 +96,16 @@
                         </div>
                         <div class="muted small" data-role="ratingDelta"></div>
                         <div class="projection-range muted small" data-role="projectionRange" hidden></div>
-                        <div class="muted small" data-role="rankDisplay"></div>
+                        <div class="projected-rank" data-role="rankDisplay" aria-live="polite">
+                            <span class="projected-rank-label">Projected rank</span>
+                            <strong data-role="rankValue">—</strong>
+                            <span class="projected-rank-note" data-role="rankNote"></span>
+                        </div>
+                        <div class="weekend-performance" data-role="weekendPerformance" hidden aria-live="polite">
+                            <span class="weekend-performance-label">Weekend performance</span>
+                            <strong data-role="weekendRating">—</strong>
+                            <span class="weekend-performance-note" data-role="weekendRank"></span>
+                        </div>
                     </div>
                 </section><section class="card" data-role="games" data-section="games">
                     <div class="section-head">
@@ -167,7 +176,7 @@
 
         <script src="manual-data.js"></script>
         <script src="team-picker.js?v=20261015a"></script>
-        <script src="script.js?v=20261104a"></script>
+        <script src="script.js?v=20261121a"></script>
         <script src="batch-collector.js"></script>
         <script src="manual-import.js"></script>
 

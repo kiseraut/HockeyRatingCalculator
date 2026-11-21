@@ -800,3 +800,74 @@ textarea { border-color: var(--border); }
 .tab-close:hover { background:var(--selection); }
 .custom-opponent-name { display:grid; gap:5px; margin-top:8px; }
 .custom-opponent-name[hidden] { display:none; }
+
+.projected-rank {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 12px;
+    row-gap: 2px;
+    margin-top: 12px;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--border);
+}
+.projected-rank[hidden] { display: none; }
+.projected-rank-label,
+.weekend-performance-label {
+    color: var(--text-dim);
+    font-size: 13px;
+    font-weight: 650;
+}
+.projected-rank strong {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 34px;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    font-variant-numeric: tabular-nums;
+}
+.projected-rank-note {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+.weekend-performance {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 12px;
+    row-gap: 2px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--field);
+}
+.weekend-performance[hidden] { display: none; }
+.weekend-performance strong {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+}
+.weekend-performance-note {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+.game-metrics {
+    display: grid;
+    gap: 4px;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 600;
+}
+.game-metric.positive { color: var(--brand); }
+.game-metric.negative { color: var(--danger); }
+@media(max-width:420px) {
+    .projected-rank, .weekend-performance { grid-template-columns: 1fr; }
+    .projected-rank strong, .weekend-performance strong,
+    .projected-rank-note, .weekend-performance-note { grid-column: 1; grid-row: auto; }
+}

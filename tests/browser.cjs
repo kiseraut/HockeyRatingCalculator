@@ -96,9 +96,24 @@ const assert = require("node:assert/strict");
         await page.locator("[data-role=ratingDisplay]").innerText(),
         "90.92",
     );
+    assert.equal(await page.locator("[data-role=rankValue]").innerText(), "#1");
+    assert.equal(await page.locator("[data-role=rankNote]").innerText(), "stays at #1");
     assert.equal(
-        await page.locator("[data-role=rankDisplay]").innerText(),
-        "Projected rank stays at #1",
+        await page.locator("[data-role=gameImpact]").nth(0).innerText(),
+        "Rating change: +0.18",
+    );
+    assert.equal(
+        await page.locator("[data-role=gameImpact]").nth(1).innerText(),
+        "Rating change: −0.27",
+    );
+    assert.match(
+        await page.locator("[data-role=gamePerformance]").nth(0).innerText(),
+        /If this were the only game: 93\.00 · performance equivalent: #1/,
+    );
+    assert.equal(await page.locator("[data-role=weekendRating]").innerText(), "90.50");
+    assert.match(
+        await page.locator("[data-role=weekendRank]").innerText(),
+        /performance equivalent: #1 · based on 2 completed games/,
     );
     for (const width of [320, 375, 390, 430, 768, 1280]) {
         await page.setViewportSize({ width, height: 844 });

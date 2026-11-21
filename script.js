@@ -179,6 +179,11 @@ function getSessionElements(root) {
         ratingDisplay: root.querySelector('[data-role="ratingDisplay"]'),
         ratingDelta: root.querySelector('[data-role="ratingDelta"]'),
         rankDisplay: root.querySelector('[data-role="rankDisplay"]'),
+        rankValue: root.querySelector('[data-role="rankValue"]'),
+        rankNote: root.querySelector('[data-role="rankNote"]'),
+        weekendPerformance: root.querySelector('[data-role="weekendPerformance"]'),
+        weekendRating: root.querySelector('[data-role="weekendRating"]'),
+        weekendRank: root.querySelector('[data-role="weekendRank"]'),
         toggleGoalDiffSign: root.querySelector(
             '[data-role="toggleGoalDiffSign"]',
         ),
@@ -852,6 +857,18 @@ SessionController.prototype.renderGames = function () {
                 : "--";
         after.innerHTML = `Rating after game ${index + 1}: <span class="val">${ratingText}</span>`;
 
+        const gameMetrics = document.createElement("div");
+        gameMetrics.className = "game-metrics";
+        const impact = document.createElement("div");
+        impact.className = "game-metric game-impact";
+        impact.dataset.role = "gameImpact";
+        impact.textContent = "Rating change: —";
+        const performance = document.createElement("div");
+        performance.className = "game-metric game-performance";
+        performance.dataset.role = "gamePerformance";
+        performance.textContent = "If this were the only game: —";
+        gameMetrics.append(impact, performance);
+
         // Break-even lines
         const expected = document.createElement("div");
         expected.className = "muted small breakeven expected";
@@ -882,6 +899,7 @@ SessionController.prototype.renderGames = function () {
         row.appendChild(removeBtn);
 
         wrapper.appendChild(row);
+        wrapper.appendChild(gameMetrics);
         wrapper.appendChild(expected);
         wrapper.appendChild(be);
         this.els.gameList.appendChild(wrapper);
@@ -976,6 +994,8 @@ SessionController.prototype.recalcAll = function () {
     let runningGD = baseGD;
     let runningSched = baseSched;
     let runningGames = baseGames;
+    let previousRating = baselineRating;
+    const weekendGames = [];
 
     this.games.forEach((g) => {
         const hasSchedInput = !(
@@ -986,6 +1006,18 @@ SessionController.prototype.recalcAll = function () {
         const schedVal = hasSchedInput ? toNum(g.sched) : 0;
         const hasGD =
             typeof g.goalDiff === "number" && Number.isFinite(g.goalDiff);
+
+        if (hasGD && hasSchedInput) {
+            g.performanceRating = computeRating(g.goalDiff, schedVal, 1);
+            g.performanceRank = estimatePosition(
+                g.performanceRating,
+                this.els.baselineTeam?.value || CUSTOM_TEAM_ID,
+            );
+            weekendGames.push({ goalDiff: g.goalDiff, sched: schedVal });
+        } else {
+            g.performanceRating = null;
+            g.performanceRank = null;
+        }
 
         if (hasSchedInput && hasBaseline) {
             const be = computeBreakEvenGoal(
@@ -1024,8 +1056,11 @@ SessionController.prototype.recalcAll = function () {
                 runningSched,
                 runningGames,
             );
+            g.ratingImpact = g.ratingAfter - previousRating;
+            previousRating = g.ratingAfter;
         } else {
             g.ratingAfter = null;
+            g.ratingImpact = null;
         }
     });
 
@@ -1052,6 +1087,7 @@ SessionController.prototype.recalcAll = function () {
     const sign = delta > 0 ? "+" : delta < 0 ? "-" : "+/-";
     this.els.ratingDelta.textContent = `${sign}${fmt(Math.abs(delta))} vs baseline ${fmt(baselineRating)}`;
     this.updateRankDisplay(finalRating, baselineRating);
+    this.updateWeekendPerformance(weekendGames);
     const range = this.root.querySelector('[data-role="projectionRange"]');
     range.hidden = !hasBaseline || this.games.length === 0;
     range.replaceChildren();
@@ -1078,7 +1114,11 @@ SessionController.prototype.recalcAll = function () {
     if (!hasBaseline) {
         this.els.ratingDelta.textContent =
             "Choose a team to calculate. For custom teams, enter baseline totals.";
-        this.els.rankDisplay.textContent = "";
+        this.els.rankDisplay.hidden = true;
+        this.els.rankValue.textContent = "—";
+        this.els.rankNote.textContent = "Enter baseline totals to estimate rank.";
+    } else {
+        this.els.rankDisplay.hidden = false;
     }
 
     Array.from(this.els.gameList.querySelectorAll(".game")).forEach(
@@ -1102,6 +1142,25 @@ SessionController.prototype.recalcAll = function () {
                 span.classList.toggle("negative", isDown);
             }
 
+            const impact = node.querySelector('[data-role="gameImpact"]');
+            if (impact) {
+                const value = this.games[i].ratingImpact;
+                impact.textContent = Number.isFinite(value)
+                    ? `Rating change: ${value >= 0 ? "+" : "−"}${fmt(Math.abs(value))}`
+                    : "Rating change: — (enter a result and set a baseline)";
+                impact.classList.toggle("positive", Number.isFinite(value) && value > 0);
+                impact.classList.toggle("negative", Number.isFinite(value) && value < 0);
+            }
+
+            const performance = node.querySelector('[data-role="gamePerformance"]');
+            if (performance) {
+                const rating = this.games[i].performanceRating;
+                const rank = this.games[i].performanceRank;
+                performance.textContent = Number.isFinite(rating)
+                    ? `If this were the only game: ${fmt(rating)} · ${formatPerformanceRank(rank)}`
+                    : "If this were the only game: enter opponent rating and result";
+            }
+
             const be = node.querySelector(".breakeven.cumulative");
             if (be) {
                 be.textContent = this.games[i].breakEvenNote || "";
@@ -1123,23 +1182,46 @@ SessionController.prototype.updateRankDisplay = function (
         return;
     }
     const teamId = this.els.baselineTeam?.value || CUSTOM_TEAM_ID;
-    this.els.rankDisplay.textContent = computeRankText(
+    const rank = computeRankText(
         finalRating,
         baselineRating,
         teamId,
     );
+    this.els.rankValue.textContent = rank.value;
+    this.els.rankNote.textContent = rank.note;
+};
+
+SessionController.prototype.updateWeekendPerformance = function (games) {
+    const { weekendPerformance, weekendRating, weekendRank } = this.els;
+    if (!weekendPerformance || !weekendRating || !weekendRank) return;
+    weekendPerformance.hidden = games.length === 0;
+    if (!games.length) return;
+    const goalDiff = games.reduce((sum, game) => sum + game.goalDiff, 0);
+    const schedule = games.reduce((sum, game) => sum + game.sched, 0);
+    const rating = computeRating(goalDiff, schedule, games.length);
+    const rank = estimatePosition(
+        rating,
+        this.els.baselineTeam?.value || CUSTOM_TEAM_ID,
+    );
+    weekendRating.textContent = fmt(rating);
+    weekendRank.textContent = `${formatPerformanceRank(rank)} · based on ${games.length} completed ${games.length === 1 ? "game" : "games"}`;
 };
 
 function estimatePosition(rating, teamId) {
+    if (!teamData.ready || !Number.isFinite(Number(rating))) return null;
     const rounded = Number(fmt(rating));
     return 1 + teamData.teams.filter(team => String(team.teamID ?? team.teamId ?? "") !== teamId && Number.isFinite(Number(team.rating)) && Number(team.rating) > rounded + 0.005).length;
 }
 
+function formatPerformanceRank(rank) {
+    if (!Number.isFinite(rank)) return "rank unavailable";
+    if (teamData.coverage === "partial") return `estimated #${rank} of ${teamData.teams.length} collected teams`;
+    return `performance equivalent: #${rank}`;
+}
+
 function computeRankText(finalRating, baselineRating, teamId) {
     if (!teamData.ready) {
-        return teamData.error
-            ? "Rank estimate unavailable"
-            : "Rank data loading...";
+        return { value: "—", note: teamData.error ? "Rank estimate unavailable" : "Rank data loading…" };
     }
 
     const finalValue = parseFloat(fmt(finalRating));
@@ -1169,29 +1251,29 @@ function computeRankText(finalRating, baselineRating, teamId) {
     const projectedRank = estimatePosition(finalRating, teamId);
 
     if (teamData.coverage === "partial")
-        return `Estimated position: #${projectedRank} of ${rows.length + (getTeamById(teamId) ? 0 : 1)} collected teams`;
+        return { value: `#${projectedRank}`, note: `of ${rows.length + (getTeamById(teamId) ? 0 : 1)} collected teams` };
     const team = getTeamById(teamId);
     if (!team) {
-        return `Projected rank: #${projectedRank} (current rank unknown)`;
+        return { value: `#${projectedRank}`, note: "current rank unknown" };
     }
 
     const baselineRank = Number(team.rank);
     if (!Number.isFinite(baselineRank)) {
-        return `Projected rank: #${projectedRank} (current rank unknown)`;
+        return { value: `#${projectedRank}`, note: "current rank unknown" };
     }
 
     if (Math.abs(finalValue - baselineValue) < 0.005) {
-        return `Projected rank stays at #${baselineRank}`;
+        return { value: `#${projectedRank}`, note: `stays at #${baselineRank}` };
     }
 
     if (projectedRank < baselineRank) {
-        return `Projected rank up from #${baselineRank} to #${projectedRank}`;
+        return { value: `#${projectedRank}`, note: `up from #${baselineRank}` };
     }
     if (projectedRank > baselineRank) {
-        return `Projected rank down from #${baselineRank} to #${projectedRank}`;
+        return { value: `#${projectedRank}`, note: `down from #${baselineRank}` };
     }
 
-    return `Projected rank stays at #${baselineRank}`;
+    return { value: `#${projectedRank}`, note: `stays at #${baselineRank}` };
 }
 
 // ---------- Session Input Handling ----------
